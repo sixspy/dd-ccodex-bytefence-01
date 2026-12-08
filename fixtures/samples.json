@@ -35,6 +35,13 @@
     "hex_preview": "42463032010001000001000020deadbeef"
   },
   {
+    "sample_code": "SMP-LEN-GT-01",
+    "title": "长度越界复现样本（切口1）",
+    "kind": "malformed",
+    "note": "TLV 声明长度 256，标签后仅剩 2 字节，声明长度大于缓冲余量",
+    "hex_preview": "4246303201000100000100cafe"
+  },
+  {
     "sample_code": "SMP-TRUNC",
     "title": "tag 半包截断",
     "kind": "malformed",

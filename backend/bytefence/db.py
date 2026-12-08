@@ -68,7 +68,8 @@ CREATE TABLE IF NOT EXISTS isolated_drafts (
   reason TEXT NOT NULL,
   hex_preview TEXT NOT NULL,
   isolated_at TEXT NOT NULL,
-  byte_len INTEGER NOT NULL
+  byte_len INTEGER NOT NULL,
+  dedupe_key TEXT
 );
 
 CREATE TABLE IF NOT EXISTS ingest_rejects (
@@ -109,14 +110,23 @@ def db_path() -> Path:
 def connect() -> sqlite3.Connection:
     path = db_path()
     path.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(path)
+    conn = sqlite3.connect(path, timeout=5.0)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
+    conn.execute("PRAGMA busy_timeout = 5000")
     return conn
 
 
 def init_schema(conn: sqlite3.Connection) -> None:
     conn.executescript(SCHEMA)
+    cols = {row["name"] for row in conn.execute("PRAGMA table_info(isolated_drafts)").fetchall()}
+    if "dedupe_key" not in cols:
+        conn.execute("ALTER TABLE isolated_drafts ADD COLUMN dedupe_key TEXT")
+    # 列就绪后再建去重索引（新库与迁移库统一在此创建）
+    conn.execute(
+        "CREATE UNIQUE INDEX IF NOT EXISTS idx_drafts_dedupe "
+        "ON isolated_drafts(dedupe_key) WHERE dedupe_key IS NOT NULL"
+    )
 
 
 def one(conn: sqlite3.Connection, sql: str, params: tuple = ()):

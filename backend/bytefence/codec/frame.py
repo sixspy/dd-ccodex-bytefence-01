@@ -36,6 +36,26 @@ PARTIAL_REASONS = frozenset(
     {"数据过短", "标签或长度截断", "声明长度超出缓冲"},
 )
 
+# 切口 1：可永久判定的长度谎称，与「可能只是半包」区分开
+LEN_OVER_REASON = "声明长度超出缓冲"
+
+
+def permanent_len_lie(buf: bytes, at_offset: int) -> bool:
+    """越界 TLV 是否为永久谎称。
+
+    进入本函数时已确认 declared > 当前缓冲剩余。流可能在任意边界断开，但
+    「标签后剩余字节」只会随续包增长、不会凭空补足一个超过整段的声明值：
+    - 若谎称 TLV 之后已出现下一帧魔数，帧界已定，永远等不齐；
+    - 若无下一帧界定，当前整段也装不下声明值，同样永久成立。
+    因此只要长度账实不符即永久谎称，必须硬拒；真半包（tag/len 截断）走
+    另两个 PARTIAL_REASONS，仍留在缓冲续等，不会被这里误伤。
+    """
+    if at_offset < HEADER_LEN or at_offset + 6 > len(buf):
+        return False
+    _tag, declared = struct.unpack(">HI", buf[at_offset : at_offset + 6])
+    remaining = len(buf) - (at_offset + 6)
+    return declared > remaining
+
 
 @dataclass
 class TlvNode:
@@ -325,7 +345,12 @@ def decode_stream(buf: bytes) -> tuple[list[DecodeOk], list[DecodeReject], bytes
             chunk = rest[:next_magic]
         parsed = decode_container(chunk, allow_trailing=False)
         if isinstance(parsed, DecodeReject):
-            if parsed.reason in PARTIAL_REASONS and next_magic == -1:
+            frame_start = 0 if next_magic == -1 else rest.find(MAGIC)
+            permanent = (
+                parsed.reason == LEN_OVER_REASON
+                and permanent_len_lie(rest, frame_start + parsed.at_offset)
+            )
+            if parsed.reason in PARTIAL_REASONS and next_magic == -1 and not permanent:
                 break
             rejects.append(parsed)
             if next_magic == -1:

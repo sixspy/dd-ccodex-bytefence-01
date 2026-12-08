@@ -86,7 +86,10 @@ def append_chunk(conn, session_code: str, stream_id: str, chunk: bytes) -> dict:
 
     for reject in rejects:
         if reject.reason in PARTIAL_REASONS:
-            continue
+            # 永久长度谎称已在 decode_stream 阶段界定为硬拒（tail 已清空），
+            # 半包续等则仍留在 tail 中；这里只对硬拒留痕，半包不记。
+            if reject.reason != "声明长度超出缓冲":
+                continue
         _log_reject(conn, session_code, stream_id, reject.reason, reject.byte_len)
         if reject.reason not in ("帧前噪声",):
             isolate_ids.append(_isolate(conn, session_code, reject.reason, chunk))
