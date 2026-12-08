@@ -1,15 +1,9 @@
 """样本字节缓冲、解码预览与正式记录写入。"""
 
 from backend.bytefence.clock import now_text
-from backend.bytefence.codec.frame import (
-    LEN_LIE_REASON,
-    decode_container,
-    decode_stream,
-    scan_length_lie,
-)
+from backend.bytefence.codec.frame import decode_container, decode_stream
 from backend.bytefence.db import one
 from backend.bytefence.lookup import normalize_stream_id, require_session
-from backend.bytefence.reject_counter import bump_reject_counter
 
 
 def _load_buffer(conn, session_code: str, stream_id: str) -> bytes:
@@ -85,37 +79,6 @@ def append_chunk(conn, session_code: str, stream_id: str, chunk: bytes) -> dict:
     require_session(conn, session_code)
     stream_id = normalize_stream_id(stream_id)
     merged = _load_buffer(conn, session_code, stream_id) + chunk
-
-    # 长度谎称（len 字段已齐但大于帧内剩余字节）是永久畸形，不是“等下一包”的半包：
-    # 立即拒写留痕、进隔离草稿，并把毒帧清出缓冲，禁止其滞留后被误升正式。
-    lie = scan_length_lie(merged)
-    if lie is not None:
-        _log_reject(conn, session_code, stream_id, LEN_LIE_REASON, len(merged))
-        blocked_total = bump_reject_counter(conn, LEN_LIE_REASON)
-        isolate_id = _isolate(conn, session_code, LEN_LIE_REASON, merged)
-        _save_buffer(conn, session_code, stream_id, b"")
-        return {
-            "session_code": session_code,
-            "stream_id": stream_id,
-            "appended": len(chunk),
-            "buffer_len": 0,
-            "frames_ok": 0,
-            "rejects": [
-                {
-                    "reason": LEN_LIE_REASON,
-                    "byte_len": len(merged),
-                    "at_offset": lie.at_offset,
-                    "declared": lie.declared,
-                    "remaining": lie.remaining,
-                }
-            ],
-            "official_ids": [],
-            "isolated_ids": [isolate_id],
-            "complete": False,
-            "blocked": True,
-            "len_lie_blocked_total": blocked_total,
-        }
-
     oks, rejects, tail = decode_stream(merged)
     official_ids: list[int] = []
     isolate_ids: list[int] = []

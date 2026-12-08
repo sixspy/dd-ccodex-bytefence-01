@@ -35,13 +35,6 @@
     "hex_preview": "42463032010001000001000020deadbeef"
   },
   {
-    "sample_code": "SMP-LEN-GT-01",
-    "title": "声明长度大于缓冲余量",
-    "kind": "malformed",
-    "note": "bytefence-01 夹具：len 字段声称 32 字节，缓冲余量仅 4 字节",
-    "hex_preview": "4246303201000100000020deadbeef"
-  },
-  {
     "sample_code": "SMP-TRUNC",
     "title": "tag 半包截断",
     "kind": "malformed",

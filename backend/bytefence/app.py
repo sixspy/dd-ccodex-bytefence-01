@@ -21,15 +21,6 @@ def bootstrap() -> None:
         count = conn.execute("SELECT COUNT(*) AS c FROM users").fetchone()["c"]
         if int(count) == 0:
             seed_all(conn)
-        # 老库升级：把已存在的拒收原因一次性回填到轻量计数表
-        from backend.bytefence.reject_counter import bump_reject_counter, read_reject_counter
-
-        rows = conn.execute(
-            "SELECT reason, COUNT(*) AS c FROM ingest_rejects GROUP BY reason"
-        ).fetchall()
-        for row in rows:
-            if read_reject_counter(conn, row["reason"]) == 0 and int(row["c"]) > 0:
-                bump_reject_counter(conn, row["reason"], int(row["c"]))
         conn.commit()
     except Exception:
         conn.rollback()

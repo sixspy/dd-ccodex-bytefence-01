@@ -66,13 +66,7 @@ export const IngestDesk = {
           <ul><li v-for="(line, idx) in bufferLines" :key="idx">{{ line }}</li></ul>
           <div v-if="lastIngest" class="ingest-result">
             <p>追加 {{ lastIngest.appended }} 字节，正式帧 {{ lastIngest.frames_ok }}</p>
-            <p v-if="lastIngest.blocked" class="reject-line">
-              长度谎称阻断：{{ lastIngest.rejects[0].reason }}（声明 {{ lastIngest.rejects[0].declared }} / 余量 {{ lastIngest.rejects[0].remaining }}）
-            </p>
-            <p v-else-if="lastIngest.rejects && lastIngest.rejects.length">拒收 {{ lastIngest.rejects.length }} 段</p>
-            <p v-if="lastIngest.isolated_ids && lastIngest.isolated_ids.length">
-              已隔离 {{ lastIngest.isolated_ids.length }} 份草稿
-            </p>
+            <p v-if="lastIngest.rejects && lastIngest.rejects.length">拒收 {{ lastIngest.rejects.length }} 段</p>
             <p>缓冲 {{ lastIngest.buffer_len }} 字节</p>
           </div>
         </div>
