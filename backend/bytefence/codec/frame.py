@@ -36,6 +36,55 @@ PARTIAL_REASONS = frozenset(
     {"数据过短", "标签或长度截断", "声明长度超出缓冲"},
 )
 
+# 长度字段已完整可读、但声称长度大于该帧剩余字节：属于永久畸形（长度谎称），
+# 与“流尚未到齐”的合法半包不同，后者连完整 TLV 头都还没收到。
+LEN_LIE_REASON = "声明长度超出缓冲"
+
+
+class LengthLie:
+    """扫描到一枚长度谎称 TLV 的结构化结论。"""
+
+    __slots__ = ("at_offset", "declared", "remaining", "frame_bytes")
+
+    def __init__(self, at_offset: int, declared: int, remaining: int, frame_bytes: bytes):
+        self.at_offset = at_offset
+        self.declared = declared
+        self.remaining = remaining
+        self.frame_bytes = frame_bytes
+
+
+def scan_length_lie(data: bytes) -> LengthLie | None:
+    """在 BF02 缓冲里探测长度谎称，不做完整解码、不抛异常。
+
+    仅当 TLV 头（tag u16 + len u32）已齐、且 len 大于当前帧剩余字节时命中；
+    头未到齐的半包返回 None，留给后续投喂补全。递归进入嵌套容器（0x0002），
+    与完整解码器对“内层长度谎称”的结论保持同源。
+    """
+    if len(data) < HEADER_LEN or data[:4] != MAGIC:
+        return None
+    return _scan_sequence(data, HEADER_LEN, len(data), HEADER_LEN)
+
+
+def _scan_sequence(buf: bytes, start: int, end: int, frame_base: int) -> LengthLie | None:
+    pos = start
+    while pos + 6 <= end:
+        tag, declared = struct.unpack(">HI", buf[pos : pos + 6])
+        value_start = pos + 6
+        remaining = end - value_start
+        if declared > remaining:
+            return LengthLie(
+                pos - frame_base,
+                declared,
+                remaining,
+                bytes(buf[frame_base:end]),
+            )
+        if tag == TAG_NESTED and declared > 0:
+            inner = _scan_sequence(buf, value_start, value_start + declared, frame_base)
+            if inner is not None:
+                return inner
+        pos = value_start + declared
+    return None
+
 
 @dataclass
 class TlvNode:

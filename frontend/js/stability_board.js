@@ -37,6 +37,11 @@ export const StabilityBoard = {
           <p class="big">{{ snapshot.budget_green ? '已亮' : '未亮' }}</p>
           <p>稳定分 {{ snapshot.stability }}</p>
         </div>
+        <div class="perf-card" :class="{ 'risk-card': (flags.len_lie_blocked || 0) > 0 }">
+          <h3>长度谎称阻断</h3>
+          <p class="big num">{{ flags.len_lie_blocked || 0 }}</p>
+          <p>{{ (flags.len_lie_blocked || 0) > 0 ? '齐套绿已压制' : '无越界拒写' }}</p>
+        </div>
         <p class="wide-note">已解码样本 {{ snapshot.samples_decoded }} · 拒收 {{ snapshot.rejects_count }} · 载荷 {{ bytesText(snapshot.payload_bytes) }}</p>
         <p class="wide-note muted">{{ snapshot.notes }}</p>
       </div>

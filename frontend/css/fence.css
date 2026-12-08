@@ -427,3 +427,4 @@ button, input, select, textarea {
   background: rgba(17, 25, 22, 0.85);
 }
 .perf-card .big { font-size: 22px; margin: 8px 0; }
+.perf-card.risk-card { border-color: var(--rust); background: rgba(80, 30, 20, 0.55); }

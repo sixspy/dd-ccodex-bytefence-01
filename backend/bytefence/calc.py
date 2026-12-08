@@ -69,12 +69,16 @@ def decode_budget_flags(snapshot: dict) -> dict:
     peak_ok = snapshot.get("peak_heap_kb", 9999) <= snapshot.get("peak_limit_kb", 12288)
     ttfb_ok = snapshot.get("ttfb_ms", 999) <= 340
     green = bool(snapshot.get("budget_green"))
+    # 长度越界拒写是硬阻断信号：只要台账里有，齐套绿就不得亮，防止旁路假绿
+    len_lie_blocked = int(snapshot.get("len_lie_blocked", 0) or 0)
+    lie_clean = len_lie_blocked == 0
     return {
         "heap_ok": heap_ok,
         "peak_ok": peak_ok,
         "ttfb_ok": ttfb_ok,
-        "all_ok": heap_ok and peak_ok and ttfb_ok and not (green and not heap_ok),
-        "budget_green": green,
+        "len_lie_blocked": len_lie_blocked,
+        "all_ok": heap_ok and peak_ok and ttfb_ok and lie_clean and not (green and not heap_ok),
+        "budget_green": green and lie_clean,
     }
 
 

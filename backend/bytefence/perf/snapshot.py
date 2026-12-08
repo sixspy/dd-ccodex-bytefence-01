@@ -4,6 +4,27 @@ from backend.bytefence.calc import decode_budget_flags, heap_estimate_kb, stabil
 from backend.bytefence.clock import now_text
 from backend.bytefence.db import one
 from backend.bytefence.perf.timing import estimate_payload_bytes, waterfall_score
+from backend.bytefence.reject_counter import read_reject_counter
+
+LEN_LIE_REASON = "声明长度超出缓冲"
+
+
+def _len_lie_blocked(conn) -> int:
+    # 优先 O(1) 计数表；空库或老库计数缺失时回落到一次 COUNT 并回填
+    total = read_reject_counter(conn, LEN_LIE_REASON)
+    if total:
+        return total
+    row = one(
+        conn,
+        "SELECT COUNT(*) AS c FROM ingest_rejects WHERE reason = ?",
+        (LEN_LIE_REASON,),
+    )
+    fallback = int(row["c"] or 0) if row else 0
+    if fallback:
+        from backend.bytefence.reject_counter import bump_reject_counter
+
+        bump_reject_counter(conn, LEN_LIE_REASON, fallback)
+    return fallback
 
 
 def capture_snapshot(
@@ -51,6 +72,7 @@ def capture_snapshot(
     }
     snap["heap_limit_kb"] = 8192
     snap["peak_limit_kb"] = 12288
+    snap["len_lie_blocked"] = _len_lie_blocked(conn)
     snap["budget"] = decode_budget_flags(snap)
     snap["stability"] = stability_score(decode_heap_kb, peak_heap_kb, rejects_count)
     return snap
@@ -95,6 +117,7 @@ def latest_snapshot(conn) -> dict:
         }
     rec = conn.execute("SELECT COUNT(*) AS c FROM official_records").fetchone()
     snap["official_total"] = int(rec["c"] or 0)
+    snap["len_lie_blocked"] = _len_lie_blocked(conn)
     snap["heap_limit_kb"] = 8192
     snap["peak_limit_kb"] = 12288
     snap["budget"] = decode_budget_flags(snap)

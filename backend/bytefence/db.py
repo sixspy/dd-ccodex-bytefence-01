@@ -92,9 +92,16 @@ CREATE TABLE IF NOT EXISTS memory_stability_log (
   notes TEXT NOT NULL DEFAULT ''
 );
 
+CREATE TABLE IF NOT EXISTS reject_counters (
+  reason TEXT PRIMARY KEY,
+  total INTEGER NOT NULL DEFAULT 0
+);
+
 CREATE INDEX IF NOT EXISTS idx_records_session ON official_records (session_code, decoded_at);
 CREATE INDEX IF NOT EXISTS idx_drafts_session ON isolated_drafts (session_code, isolated_at);
+CREATE INDEX IF NOT EXISTS idx_drafts_reason ON isolated_drafts (reason);
 CREATE INDEX IF NOT EXISTS idx_reject_session ON ingest_rejects (session_code, rejected_at);
+CREATE INDEX IF NOT EXISTS idx_reject_reason ON ingest_rejects (reason);
 CREATE INDEX IF NOT EXISTS idx_decode_open ON decode_sessions (status, opened_at);
 """
 
